@@ -1,0 +1,11 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "extends": ["config:recommended"],
+  "commitMessageSuffix": " 🚀",
+  "labels": ["Renovatebot"],
+  "assignees": ["simon-sebold"],
+  "fetchChangeLogs": "pr",
+  "automerge": true,
+  "automergeType": "pr",
+  "ignoreTests": true
+}
