@@ -6,7 +6,10 @@ Ein angepasstes Docker-Image auf Basis des offiziellen WordPress-Apache-Images. 
 
 - Basiert auf dem offiziellen `wordpress`-Image; die konkrete Version wird in der `Dockerfile` festgelegt.
 - Installiert und aktiviert die PHP-Erweiterung `gmp`.
-- Prüft bereits während des Image-Builds, ob PHP GMP tatsächlich geladen hat.
+- Installiert WP-CLI für die Plugin-Verwaltung beim Deployment.
+- Entfernt die mit dem offiziellen WordPress-Image ausgelieferten Plugins und Themes aus dem Image.
+- Plugins und Themes werden ausschließlich durch den Kubernetes-Init-Container bereitgestellt.
+- Prüft bereits während des Image-Builds, ob GMP und WP-CLI verfügbar sind und die gebündelten Plugin-/Theme-Verzeichnisse entfernt wurden.
 - Veröffentlichung versionierter Images und des Tags `latest` in der GitHub Container Registry (GHCR) über GitHub Actions.
 
 ## Image verwenden
@@ -28,10 +31,17 @@ Im Repository-Verzeichnis:
 docker build -t ghcr.io/simon-sebold/wordpress-customized:7.2.0-php8.4-apache .
 ```
 
-GMP im fertigen Image prüfen:
+GMP und WP-CLI im fertigen Image prüfen:
 
 ```bash
 docker run --rm ghcr.io/simon-sebold/wordpress-customized:7.2.0-php8.4-apache php -m | grep -i '^gmp$'
+docker run --rm --entrypoint wp ghcr.io/simon-sebold/wordpress-customized:7.2.0-php8.4-apache --info --allow-root
+```
+
+Prüfen, dass keine mitgelieferten Plugins und Themes vorhanden sind:
+
+```bash
+docker run --rm --entrypoint sh ghcr.io/simon-sebold/wordpress-customized:7.2.0-php8.4-apache -c 'test ! -e /usr/src/wordpress/wp-content/plugins && test ! -e /usr/src/wordpress/wp-content/themes'
 ```
 
 ## Automatischer Build mit GitHub Actions
@@ -62,7 +72,9 @@ containers:
     imagePullPolicy: IfNotPresent
 ```
 
-Bei einer bestehenden WordPress-Installation ist zu beachten, dass ein auf `/var/www/html` gemountetes persistentes Volume den Dokumentenstamm des Images überlagern kann. Die PHP-Erweiterung GMP liegt außerhalb dieses Volumes und wird weiterhin vom PHP-Laufzeitumfeld des Containers geladen.
+Plugins und Themes werden beim Deployment durch den Kubernetes-Init-Container in das persistente `wp-content`-Volume synchronisiert bzw. installiert. Das Image liefert dafür keine Standard-Plugins oder Standard-Themes mit.
+
+Bei einer bestehenden WordPress-Installation überlagert ein auf `/var/www/html/wp-content` gemountetes persistentes Volume den entsprechenden Inhalt des Images. Bereits im PVC vorhandene Plugins und Themes werden durch das Entfernen aus dem Image nicht gelöscht; ein bestehendes Volume muss daher separat einmalig bereinigt werden.
 
 ## Prüfen
 
